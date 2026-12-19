@@ -21,7 +21,7 @@ def selbsttest(ziel: str) -> int:
     import traceback
     zeilen, fehler = [], 0
     for mod in ("lokaler_agent.agent", "lokaler_agent.tools", "lokaler_agent.checks", "lokaler_agent.speech",
-                "lokaler_agent.computer", "lokaler_agent.web", "lokaler_agent.mcp_client", "lokaler_agent.blender", "faster_whisper", "ctranslate2", "sounddevice",
+                "lokaler_agent.computer", "lokaler_agent.web", "lokaler_agent.mcp_client", "lokaler_agent.blender", "lokaler_agent.einrichtung", "faster_whisper", "ctranslate2", "sounddevice",
                 "onnxruntime", "pyautogui", "psutil", "requests"):
         try:
             importlib.import_module(mod)

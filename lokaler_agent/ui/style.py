@@ -16,7 +16,7 @@ STYLESHEET = f"""
     font-size: 10.5pt;
     color: {TEXT};
 }}
-QMainWindow, QWidget#mainArea, QScrollArea, QWidget#chatContainer {{
+QDialog, QMainWindow, QWidget#mainArea, QScrollArea, QWidget#chatContainer {{
     background: {BG};
 }}
 QWidget#sidebar {{

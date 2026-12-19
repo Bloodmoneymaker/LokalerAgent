@@ -133,8 +133,14 @@ class MainWindow(QMainWindow):
                               "(oder du per /name im Chat erzwingst).")
         v.addWidget(new_chat)
         v.addWidget(new_cat)
+        e3d_btn = QPushButton("🧊  3D einrichten")
+        e3d_btn.setObjectName("flat")
+        e3d_btn.clicked.connect(self.show_3d_setup)
+        e3d_btn.setToolTip("Führt durch Blender, das Add-on „MCP“, ComfyUI und die TRELLIS-2-Modelle, "
+                           "damit der Agent 3D-Modelle bauen und aus Bildern erzeugen kann.")
         v.addWidget(models_btn)
         v.addWidget(skills_btn)
+        v.addWidget(e3d_btn)
 
         lbl = QLabel("PROJEKTE")
         lbl.setObjectName("muted")
@@ -346,6 +352,10 @@ class MainWindow(QMainWindow):
         self.stack.setCurrentIndex(1)
         self.tree.clearSelection()
         self.models_page.refresh()
+
+    def show_3d_setup(self) -> None:
+        from .einrichtung_dialog import EinrichtungDialog
+        EinrichtungDialog(self).exec()
 
     def show_skills(self) -> None:
         self.stack.setCurrentWidget(self.skills_page)

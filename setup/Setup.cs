@@ -18,7 +18,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Lokaler Agent Setup")]
 [assembly: AssemblyProduct("Lokaler Agent")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.1.0.0")]
 
 class Teil : Stream {      // Ausschnitt einer Datei als eigener Stream
     readonly Stream s; readonly long start, len; long pos;
@@ -126,7 +126,7 @@ static class Kern {
             k.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, k, null);
         }
         using (var r = Registry.CurrentUser.CreateSubKey(Reg)) {
-            r.SetValue("DisplayName", "Lokaler Agent"); r.SetValue("DisplayVersion", "1.0.0"); r.SetValue("DisplayIcon", exe);
+            r.SetValue("DisplayName", "Lokaler Agent"); r.SetValue("DisplayVersion", "1.1.0"); r.SetValue("DisplayIcon", exe);
             r.SetValue("InstallLocation", ziel); r.SetValue("UninstallString", "\"" + weg + "\""); r.SetValue("QuietUninstallString", "\"" + weg + "\" /still");
             r.SetValue("EstimatedSize", 500000, RegistryValueKind.DWord); r.SetValue("NoModify", 1, RegistryValueKind.DWord); r.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         }
@@ -192,7 +192,7 @@ class Fenster : Form {
                     MessageBox.Show(this, f.Message, "Setup", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     text.Text = alt; balken.Visible = false; foreach (Control c in new Control[] { los, zu, wahl, ort, desk, start }) c.Enabled = true; return;
                 }
-                fertig = true; text.Text = "Fertig installiert. Fehlt Ollama noch, bietet die App beim ersten Start den Download an."; los.Text = "Fertig"; los.Enabled = true; zu.Visible = false;
+                fertig = true; text.Text = "Fertig installiert. Fehlt Ollama noch, bietet die App beim ersten Start den Download an. Für die 3D-Funktionen: in der App links „3D einrichten“."; los.Text = "Fertig"; los.Enabled = true; zu.Visible = false;
                 if (start.Checked) Process.Start(new ProcessStartInfo(Path.Combine(ziel, Kern.Exe)) { WorkingDirectory = ziel });
             }));
         }) { IsBackground = true }.Start();

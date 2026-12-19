@@ -82,9 +82,9 @@ def verfuegbar() -> tuple[bool, str]:
     """(geht, Grund). Schnell und ohne etwas zu starten."""
     inst = installation()
     if not inst:
-        return False, KEIN_COMFY
+        return False, KEIN_COMFY + " Hilfe: Seitenleiste „🧊 3D einrichten“."
     f = fehlende(inst)
-    return (False, "In ComfyUI fehlen TRELLIS-2-Dateien: " + ", ".join(f)) if f else (True, "")
+    return (False, "In ComfyUI fehlen TRELLIS-2-Dateien: " + ", ".join(f) + ". Hilfe: Seitenleiste „🧊 3D einrichten“ lädt sie herunter.") if f else (True, "")
 
 
 # ---------------------------------------------------------------- Ablaufplan für ComfyUI

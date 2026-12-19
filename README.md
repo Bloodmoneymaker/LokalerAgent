@@ -19,7 +19,11 @@ bash LokalerAgent-Setup-Arch.sh
 ```
 
 Zusätzlich nötig ist [Ollama](https://ollama.com) mit einem Modell, z.B. `ollama pull gemma4:12b`.
-Für die 3D-Funktionen kommen Blender mit dem Add-on „MCP“ und ComfyUI mit TRELLIS 2 dazu (siehe unten).
+
+**3D-Funktionen:** In der App links auf **„🧊 3D einrichten“** klicken. Die Seite prüft laufend, was fehlt, und führt Schritt für Schritt durch
+Blender (ab 5.1), das Add-on „MCP“ von Blender Lab, ComfyUI und die TRELLIS-2-Modelle. Blender, Add-on und ComfyUI installierst du über deren
+Seiten (die App öffnet sie und prüft das Ergebnis), die Modelle (ca. 9 GB, von Hugging Face) lädt die App selbst mit Fortschritt und kann
+abgebrochene Downloads fortsetzen. Nötig sind eine NVIDIA-Grafikkarte mit etwa 12 GB Speicher und rund 15 GB freier Platz.
 Lizenz: MIT.
 
 ## Aus dem Quellcode starten
