@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+build/
+dist/
+*.spec
+setup/fertig/
+*.vor_*
+*.bak
+Base/
+monster_*
+rakete.png
+start.bat
+beispiel-anweisung.md

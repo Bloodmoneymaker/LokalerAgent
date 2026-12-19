@@ -1,0 +1,8 @@
+PySide6>=6.8
+requests>=2.31
+psutil>=5.9
+pyautogui>=0.9.54
+pillow>=10
+uiautomation>=2.0; sys_platform == "win32"
+faster-whisper>=1.1
+sounddevice>=0.5
