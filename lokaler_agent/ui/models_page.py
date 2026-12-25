@@ -456,6 +456,8 @@ class ModelsPage(QScrollArea):
             r.set_rating(self.snap)
             r.add_button("Verwenden", lambda _=False, n=m["name"]: self.model_selected.emit(n),
                          tooltip="Dieses Modell im Chat benutzen")
+            r.add_button("Entladen", lambda _=False, n=m["name"]: self._unload(n),
+                         tooltip="Modell aus dem Grafikspeicher nehmen (bleibt installiert, lädt sich bei Bedarf selbst neu)")
             r.add_button("Löschen", lambda _=False, n=m["name"]: self._delete(n),
                          tooltip="Modell von der Festplatte entfernen")
             self.installed_box.addWidget(r)
@@ -534,6 +536,12 @@ class ModelsPage(QScrollArea):
             QMessageBox.warning(self, "Download", f"„{name}“ konnte nicht geladen werden:\n{error}")
         self.refresh()
         self.models_changed.emit()
+
+    def _unload(self, name: str) -> None:
+        from .. import bild3d
+        run_bg(lambda report, stop_event: bild3d.entladen(self.root, name),
+               on_done=lambda _r: self.status_label.setText(f"● „{name}“ ist aus dem Grafikspeicher entladen"),
+               on_fail=lambda e: QMessageBox.warning(self, "Entladen", e))
 
     def _delete(self, name: str) -> None:
         if QMessageBox.question(self, "Modell löschen",
