@@ -23,6 +23,9 @@ PREFIX = "blender__"
 HOST, PORT = "127.0.0.1", 9876
 TIMEOUT = 180
 KONTEXT_MAX = 32768      # reicht für Skill, Werkzeuge, Bild und mehrere Verbesserungsrunden
+HAENGT = ("Blender antwortet nicht: Der Server des Add-ons „MCP“ nimmt Verbindungen an, bearbeitet sie aber nicht mehr "
+          "(oft nach einem Fehler beim vorigen Aufruf). Lösung: in Blender Bearbeiten → Einstellungen → Add-ons → MCP den Server "
+          "stoppen und wieder starten, oder Blender neu starten. Sag das dem Nutzer, probiere es nicht weiter.")
 OFFLINE = ("Blender nicht erreichbar – ist Blender offen und im MCP-Add-on der Server gestartet "
            "(localhost:9876)?")
 NUR_LESEN = {"szene", "ansicht"}
@@ -59,8 +62,7 @@ def ausfuehren(code: str, timeout: float = TIMEOUT) -> dict:
                     break
                 buf += chunk
     except socket.timeout as e:
-        raise BlenderError("Blender antwortet nicht. Läuft dort gerade ein Rendering oder ist ein Dialog offen? "
-                           "Antwortet es nie, läuft auf Port 9876 das falsche Add-on (nötig: „MCP“ von Blender Lab).") from e
+        raise BlenderError(HAENGT) from e
     except OSError as e:
         raise BlenderError(OFFLINE) from e
     raw = bytes(buf).split(b"\0", 1)[0]
@@ -869,6 +871,11 @@ class Blender:
         if self.umgewandelt >= 2:
             raise BlenderError("Das Bild wurde schon zweimal umgewandelt. Melde jetzt das Ergebnis.")
         name = str(args.get("name") or "Modell")
+        try:                          # Schnelltest: sonst rechnet TRELLIS minutenlang und das Laden scheitert am Ende
+            if ausfuehren("result = 1", timeout=10).get("status") != "ok":
+                raise BlenderError(HAENGT)
+        except BlenderError as e:
+            raise BlenderError(f"{e} (Geprüft, bevor das Modell berechnet wird.)") from e
         # „hoch“ dauert ein Vielfaches: nur, wenn der Nutzer es wirklich verlangt (nicht bei „3 Meter hoch“)
         hoch = bool(re.search(r"(höchst|hoh|best|maximal|max)\w*\.?\s+(qualität|auflösung|detail)|detailliert|qualität\s+(hoch|max)", self.auftrag.lower()))
         ziel = data_root() / "bild3d_modelle" / f"{re.sub(r'[^A-Za-z0-9_-]+', '_', name)[:40]}_{time.strftime('%Y%m%d_%H%M%S')}.glb"
