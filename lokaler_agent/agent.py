@@ -920,11 +920,16 @@ class AgentWorker(QObject):
             self.notice.emit("🧊 " + blender_fehler)
         if self.blender is not None:
             self.blender.stop, self.blender.melden = self.stop_event, self.notice.emit
-            self.blender.referenz = next((m["bilder"][-1] for m in reversed(self.history) if m.get("bilder")), None)
             letzte = next((m for m in reversed(self.history) if m.get("role") == "user" and (m.get("content") or m.get("bilder"))), {})
             self.blender.bild_neu = bool(letzte.get("bilder"))        # das Bild gehört zu diesem Auftrag
             self.blender.auftrag = next((m.get("content") or "" for m in reversed(self.history) if m.get("role") == "user"
                                          and not m.get("screenshot") and not m.get("app_hinweis")), "")
+            # Ein älteres Bild gilt nur, wenn der Auftrag sich darauf bezieht. Sonst würde jedes spätere
+            # „baue mir …“ im selben Chat auf das alte Bild umgeleitet (und das freie Bauwerkzeug fehlen).
+            altbild = next((m["bilder"][-1] for m in reversed(self.history) if m.get("bilder")), None)
+            bezug = re.search(r"\bbild|foto|nachbau|nachbild|sowas|so ein|referenz|skizze|zeichnung|screenshot|wie (?:auf|im|das|der|die)\b"
+                              r"|\bdas(?:selbe)?\b.*\b(?:nochmal|noch mal|erneut)|vorlage", self.blender.auftrag.lower())
+            self.blender.referenz = altbild if (self.blender.bild_neu or bezug) else None
         parts = build_system_parts(s, self.category, self.toolbox, self.categories, self.history,
                                    self.musik, musik_fehler, blender3d.system_text(self.blender, blender_fehler))
         task_text = next((m.get("content", "") for m in reversed(self.history)
