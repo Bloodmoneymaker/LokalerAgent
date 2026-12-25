@@ -23,9 +23,9 @@ PREFIX = "blender__"
 HOST, PORT = "127.0.0.1", 9876
 TIMEOUT = 180
 KONTEXT_MAX = 32768      # reicht für Skill, Werkzeuge, Bild und mehrere Verbesserungsrunden
-HAENGT = ("Blender antwortet nicht: Der Server des Add-ons „MCP“ nimmt Verbindungen an, bearbeitet sie aber nicht mehr "
-          "(oft nach einem Fehler beim vorigen Aufruf). Lösung: in Blender Bearbeiten → Einstellungen → Add-ons → MCP den Server "
-          "stoppen und wieder starten, oder Blender neu starten. Sag das dem Nutzer, probiere es nicht weiter.")
+HAENGT = ("Blender antwortet nicht: Auf localhost:9876 nimmt zwar etwas Verbindungen an, beantwortet aber nichts. Entweder ist "
+          "Blender gerade beschäftigt (Rendern, offener Dialog), oder der MCP-Server darin hängt. Lösung: kurz warten, sonst Blender neu "
+          "starten. Sag das dem Nutzer, probiere es nicht weiter.")
 OFFLINE = ("Blender nicht erreichbar – ist Blender offen und im MCP-Add-on der Server gestartet "
            "(localhost:9876)?")
 NUR_LESEN = {"szene", "ansicht"}
@@ -48,27 +48,86 @@ def _kit() -> str:
     return (base / "assets" / "blender_kit.py").read_text(encoding="utf-8")
 
 
-def ausfuehren(code: str, timeout: float = TIMEOUT) -> dict:
-    """Führt Python in Blender aus und liefert die Antwort des Add-ons (status/result/message/stdout)."""
-    data = json.dumps({"type": "execute", "code": code, "strict_json": False}).encode("utf-8") + b"\0"
-    try:
-        with socket.create_connection((HOST, PORT), timeout=4) as s:
-            s.settimeout(timeout)
-            s.sendall(data)
-            buf = bytearray()
-            while b"\0" not in buf:
-                chunk = s.recv(65536)
-                if not chunk:
+# Zwei verbreitete Add-ons benutzen beide Port 9876 und können sogar gleichzeitig darauf lauschen – wer antwortet, ist dann
+# Zufall. Deshalb vor jedem Aufruf kurz fragen, wer dran ist:
+#   „lab“   = „MCP“ von Blender Lab:            {"type": "execute"}, Ende mit Nullbyte
+#   „ahuja“ = „MCP for Blender“ (S. Ahuja):     {"type": "execute_code"}, ohne Nullbyte (mit wartet es ewig)
+_zuletzt = "lab"
+_MARKE = "@@LOKALER_AGENT@@"
+_HUELLE = """import contextlib, io, json, traceback
+_ns, _aus = {"result": {}}, io.StringIO()
+try:
+    with contextlib.redirect_stdout(_aus):
+        exec(%r, _ns)
+    _r = {"status": "ok", "result": _ns.get("result")}
+except Exception:
+    _r = {"status": "error", "message": traceback.format_exc()}
+_r["stdout"] = _aus.getvalue()
+print(%r + json.dumps(_r, default=repr))
+"""
+
+
+def _anfrage(daten: dict, art: str, timeout: float) -> dict:
+    """Eine Anfrage, eine Antwort. socket.timeout = keine Antwort."""
+    frist = time.monotonic() + timeout
+    with socket.create_connection((HOST, PORT), timeout=4) as s:
+        s.settimeout(timeout)
+        s.sendall(json.dumps(daten).encode("utf-8") + (b"\0" if art == "lab" else b""))
+        buf = bytearray()
+        while True:
+            s.settimeout(max(.05, frist - time.monotonic()))
+            chunk = s.recv(65536)
+            if not chunk:
+                break
+            buf += chunk
+            if art == "lab":
+                if b"\0" in chunk:
                     break
-                buf += chunk
-    except socket.timeout as e:
-        raise BlenderError(HAENGT) from e
-    except OSError as e:
-        raise BlenderError(OFFLINE) from e
+            elif chunk.rstrip().endswith(b"}"):     # kein Endzeichen: fertig, sobald es gültiges JSON ist
+                try:
+                    return json.loads(buf.decode("utf-8"))
+                except ValueError:
+                    pass
     raw = bytes(buf).split(b"\0", 1)[0]
     if not raw:
         raise BlenderError("Blender hat die Verbindung ohne Antwort beendet.")
     return json.loads(raw.decode("utf-8"))
+
+
+def _wer_antwortet(timeout: float) -> str:
+    """„lab“ oder „ahuja“ – fragt abwechselnd, bis einer antwortet; das zuletzt gültige zuerst."""
+    global _zuletzt
+    frist, warten = time.monotonic() + timeout, 3.0
+    while True:
+        for art in (_zuletzt, "ahuja" if _zuletzt == "lab" else "lab"):
+            probe = {"type": "execute", "code": "result = {}", "strict_json": False} if art == "lab" else {"type": "ping"}
+            try:
+                r = _anfrage(probe, art, warten)
+            except (socket.timeout, ConnectionResetError, ValueError, BlenderError):
+                continue
+            if r.get("status") == ("ok" if art == "lab" else "success"):
+                _zuletzt = art
+                return art
+        if time.monotonic() >= frist:
+            raise BlenderError(HAENGT)
+        warten = 8.0
+
+
+def ausfuehren(code: str, timeout: float = TIMEOUT) -> dict:
+    """Führt Python in Blender aus und liefert die Antwort (status/result/message/stdout), egal welches der beiden Add-ons läuft."""
+    try:
+        art = _wer_antwortet(min(timeout, 30))
+        if art == "lab":
+            return _anfrage({"type": "execute", "code": code, "strict_json": False}, art, timeout)
+        r = _anfrage({"type": "execute_code", "params": {"code": _HUELLE % (code, _MARKE)}}, art, timeout)
+    except socket.timeout as e:
+        raise BlenderError(HAENGT) from e
+    except OSError as e:
+        raise BlenderError(OFFLINE) from e
+    text = str((r.get("result") or {}).get("result", "")) if isinstance(r.get("result"), dict) else ""
+    if r.get("status") != "success" or _MARKE not in text:
+        return {"status": "error", "message": str(r.get("message") or "Unerwartete Antwort von Blender.")}
+    return json.loads(text.rsplit(_MARKE, 1)[1])
 
 
 def connect(cat) -> tuple["Blender | None", str]:
@@ -872,7 +931,7 @@ class Blender:
             raise BlenderError("Das Bild wurde schon zweimal umgewandelt. Melde jetzt das Ergebnis.")
         name = str(args.get("name") or "Modell")
         try:                          # Schnelltest: sonst rechnet TRELLIS minutenlang und das Laden scheitert am Ende
-            if ausfuehren("result = 1", timeout=10).get("status") != "ok":
+            if ausfuehren("result = {}", timeout=10).get("status") != "ok":
                 raise BlenderError(HAENGT)
         except BlenderError as e:
             raise BlenderError(f"{e} (Geprüft, bevor das Modell berechnet wird.)") from e
