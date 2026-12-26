@@ -38,6 +38,17 @@ class BlenderError(Exception):
     pass
 
 
+def neues_motiv(auftrag: str) -> bool:
+    """„Baue mir einen Drachen“ = etwas anderes als das ältere Bild im Chat. Im Zweifel False: das Bild gilt weiter."""
+    if re.search(r"\bbild|foto|nachbau|nachbild|sowas|so ein|referenz|skizze|zeichnung|screenshot|vorlage|\bwie (?:auf|im|das|der|die)\b"
+                 r"|noch ?mal|erneut|\bweiter|probier|versuch", auftrag.lower()):
+        return False
+    verb = r"\b(?i:baue?|bau|erstelle?|erzeuge?|modelliere?|generiere?|mache?|mach|kreiere?)\b"
+    fueller = r"(?:\s+(?i:mir|uns|mal|bitte|jetzt|dann|nun|noch|auch|doch|schnell|als nächstes))*"
+    masse = r"(?i:meter|zentimeter|cm|m|stück|bisschen|wenig|tick|paar)\b"
+    return bool(re.search(verb + fueller + r"\s+(?:(?i:eine?[nmrs]?|nen?|zwei|drei|vier)\s+(?!" + masse + r")\w|[A-ZÄÖÜ][a-zäöüß]{2,})", auftrag))
+
+
 def is_blender(name: str) -> bool:
     return name.startswith(PREFIX)
 
@@ -535,6 +546,9 @@ def teile_aus_bild(teile, breite: int, hoch: int, hoehe=None) -> list[dict]:
             d = float(tiefe) * breite / 1000 * s if tiefe else 0
         except (TypeError, ValueError):
             d = 0
+        if 0 < d < .1 * klein and float(tiefe) <= 20 and p["form"] in rund + saeule:
+            d = 0           # „1.5“ war in Metern gedacht und machte aus einem Turm ein Blatt Papier: Tiefe automatisch
+            p["t"].pop("tiefe")
         if d <= 0:
             d = (klein if p["form"] in rund else p["w"] if p["form"] in saeule else klein * .3 if p["form"] in ("scheibe", "ring") else
                  klein * (.3 if halter else .8))
